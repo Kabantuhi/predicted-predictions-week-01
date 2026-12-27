@@ -102,8 +102,11 @@ async function refreshInstruments() {
 }
 
 async function fetchMarkets() {
+  // predicted.gg lists a small, liquid universe (about a hundred contracts);
+  // its markets sit at the top of Polymarket's 24h-volume ranking, so two
+  // Gamma pages are plenty and keep every cycle fast.
   const out = [];
-  for (let offset = 0; offset < 600; offset += 100) {
+  for (let offset = 0; offset < 200; offset += 100) {
     const page = await pub(`https://gamma-api.polymarket.com/markets?active=true&closed=false&order=volume24hr&ascending=false&limit=100&offset=${offset}`);
     out.push(...page);
     if (page.length < 100) break;
@@ -217,11 +220,11 @@ async function step() {
     tokenBySymbol.set(contractSymbol(m.slug, 'NO', tokens[1]), tokens[1]);
   }
   const heldTokens = [...positions.keys()].map((s) => tokenBySymbol.get(s)).filter(Boolean);
+  // Books only for contracts predicted.gg actually lists (plus held ones):
+  // a hundred tokens in one CLOB call instead of thousands.
   const candTokens = [];
-  for (const m of markets) {
-    let prices, tokens;
-    try { prices = asList(m.outcomePrices).map(Number); tokens = asList(m.clobTokenIds); } catch { continue; }
-    if (prices.length === 2 && Math.max(...prices) >= MIN_ASK - 0.03) candTokens.push(...tokens);
+  for (const [symbol, token] of tokenBySymbol) {
+    if (instrumentSet.has(symbol)) candTokens.push(token);
   }
   const books = await fetchBooks([...new Set([...heldTokens, ...candTokens])]);
 
